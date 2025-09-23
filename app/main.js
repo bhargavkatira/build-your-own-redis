@@ -9,9 +9,12 @@ const server = net.createServer((connection) => {
 
     // Handle connection
     connection.on("data", (data) => {
+        
         const lines = data.toString().split("\r\n");
+        
         if (lines[0].startsWith("*")) {
             const argc = parseInt(lines[0].slice(1), 10);
+            
             const args = [];
 
             // RESP structure follows the pattern of alternating $len + data
@@ -20,35 +23,68 @@ const server = net.createServer((connection) => {
                     args.push(lines[i]);
                 }
             }
+            console.log(args, 28);
+            
             const command = args[0]?.toUpperCase();
             if (command === "PING") {
                 connection.write("+PONG\r\n");
             } else if (command === "ECHO") {
                 const message = args[1] || "";
                 connection.write(`$${message.length}\r\n${message}\r\n`);
-            } else if (command === "SET") {
+            }
+            
+            else if (command === "SET") {
                 const key = args[1];
                 const value = args[2];
-                if (key && value !== undefined) {
-                    store[key] = value
+                if (!key && value === undefined) {
                     connection.write("+OK\r\n");
                 }
-                else {
-                    connection.write("-ERR wrong number of arguments for 'SET'\r\n");
+
+                let expiresAt = null;
+
+                if(args.length>3){
+                    const option = args[3].toUpperCase();
+                    const ttlValue = parseInt(args[4], 10);
+
+                    if(option === "PX"){
+                        if(isNaN(ttlValue)){
+                            connection.write("-ERR PX value is not an integer\r\n")
+                        }
+                    expiresAt = Date.now() + ttlValue
+                    }
+                    else if(option === "EX"){
+                        if(isNaN(ttlValue)){
+                            connection.write("-ERR EX value is not an integer\r\n")
+                        }
+                        expiresAt = Date.now() + ttlValue
+                    }
                 }
+                store[key] = {
+                    value,
+                    expiresAt,
+                };
+
+                connection.write("+OK\r\n");
+
             } else if (command === "GET") {
                 const key = args[1];
-
-                if (key) {
-                    const value = store[key];
-                    if (value !== undefined) {
-                        connection.write(`$${value.length}\r\n${value}\r\n`);
-                    }
-                    else {
-                        connection.write("$-1\r\n");
-                    }
-                } else {
+                if (!key) {
                     connection.write("-ERR wrong number of arguments for 'GET'\r\n");
+                    return;
+                }
+
+                const entry = store[key]
+
+                if(!entry){
+                    connection.write("-1\r\n")
+                }
+
+                if(entry.expiresAt !==null && Date.now()> entry.expiresAt ){
+                    delete store[key]; 
+                    connection.write("$-1\r\n");
+                } else {
+                    const value = entry.value;
+                    connection.write(`$${value.length}\r\n${value}\r\n`);
                 }
 
             } else {
