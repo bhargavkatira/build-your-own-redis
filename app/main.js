@@ -101,10 +101,11 @@ const server = net.createServer((connection) => {
                     return;
                   }
 
-                const length = store[key].length;
                 for (const value of values) {
                     store[key].push(value);
                   }
+
+                  const length = store[key].length;
 
                 // Return RESP integer
                 connection.write(`:${length}\r\n`);
