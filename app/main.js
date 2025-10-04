@@ -89,7 +89,7 @@ const server = net.createServer((connection) => {
 
             } else if(command === "RPUSH"){
                 const key = args[1];
-                const values = args[2];
+                const values = args.slice(2); 
 
                 if (!store[key]) {
                     // Key doesn't exist — create new list
