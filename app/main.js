@@ -87,9 +87,30 @@ const server = net.createServer((connection) => {
                     connection.write(`$${value.length}\r\n${value}\r\n`);
                 }
 
-            } else {
+            } else if(command === "RPUSH"){
+                const key = args[1];
+                const value = args[2];
+
+                if (!store[key]) {
+                    // Key doesn't exist — create new list
+                    store[key] = [];
+                  }
+                  if (!Array.isArray(store[key])) {
+                    // If the key exists but is not a list
+                    connection.write("-ERR Operation against a key holding the wrong kind of value\r\n");
+                    return;
+                  }
+
+                store[key].push(value);
+                const length = store[key].length;
+
+                // Return RESP integer
+                connection.write(`:${length}\r\n`);
+            }
+            else {
                 connection.write("-ERR unknown command\r\n");
             }
+        
         } else {
             connection.write("-ERR invalid RESP format\r\n");
         }
