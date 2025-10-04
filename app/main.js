@@ -89,7 +89,7 @@ const server = net.createServer((connection) => {
 
             } else if(command === "RPUSH"){
                 const key = args[1];
-                const value = args[2];
+                const values = args[2];
 
                 if (!store[key]) {
                     // Key doesn't exist — create new list
@@ -101,8 +101,10 @@ const server = net.createServer((connection) => {
                     return;
                   }
 
-                store[key].push(value);
                 const length = store[key].length;
+                for (const value of values) {
+                    store[key].push(value);
+                  }
 
                 // Return RESP integer
                 connection.write(`:${length}\r\n`);
